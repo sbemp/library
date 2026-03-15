@@ -1,0 +1,782 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --primary: #FF6B6B;
+    --primary-light: #FFE5E5;
+    --secondary: #4ECDC4;
+    --secondary-light: #E0FAF8;
+    --accent: #FFD93D;
+    --accent-dark: #E6BA00;
+    --purple: #A29BFE;
+    --purple-light: #EAE8FF;
+    --green: #55efc4;
+    --bg: #FFF9F0;
+    --card: #FFFFFF;
+    --text: #2D3436;
+    --text2: #636e72;
+    --border: rgba(0,0,0,0.08);
+    --shadow: 0 4px 20px rgba(0,0,0,0.08);
+    --radius: 20px;
+    --radius-sm: 12px;
+  }
+  body { font-family: 'Nunito', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  /* TOP BAR */
+  .topbar { background: var(--primary); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .topbar-title { font-size: 22px; font-weight: 900; color: white; display: flex; align-items: center; gap: 8px; }
+  .topbar-title span { font-size: 26px; }
+  .topbar-btn { background: rgba(255,255,255,0.25); border: none; color: white; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 30px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+  /* TAB NAV */
+  .tabs { display: flex; background: white; border-bottom: 2px solid var(--border); position: sticky; top: 61px; z-index: 99; }
+  .tab { flex: 1; padding: 14px 8px; text-align: center; font-size: 13px; font-weight: 800; color: var(--text2); cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab span { font-size: 18px; }
+
+  /* PAGES */
+  .page { display: none; padding: 16px; }
+  .page.active { display: block; }
+
+  /* HOME / SCAN */
+  .scan-hero { background: linear-gradient(135deg, var(--secondary) 0%, var(--purple) 100%); border-radius: var(--radius); padding: 32px 24px; text-align: center; margin-bottom: 20px; color: white; position: relative; overflow: hidden; }
+  .scan-hero::before { content: ''; position: absolute; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,0.08); top: -60px; right: -60px; }
+  .scan-hero h2 { font-size: 24px; font-weight: 900; margin-bottom: 8px; }
+  .scan-hero p { font-size: 14px; opacity: 0.9; margin-bottom: 24px; }
+  .scan-big-btn { background: white; color: var(--secondary); font-family: 'Nunito', sans-serif; font-size: 18px; font-weight: 900; border: none; padding: 16px 32px; border-radius: 50px; cursor: pointer; display: flex; align-items: center; gap: 10px; margin: 0 auto; box-shadow: 0 4px 16px rgba(0,0,0,0.15); transition: transform 0.15s; }
+  .scan-big-btn:active { transform: scale(0.96); }
+  .scan-big-btn svg { width: 24px; height: 24px; }
+
+  /* CAMERA */
+  .camera-overlay { position: fixed; inset: 0; background: #000; z-index: 200; display: none; flex-direction: column; }
+  .camera-overlay.open { display: flex; }
+  #videoEl { width: 100%; flex: 1; object-fit: cover; }
+  .camera-controls { background: #111; padding: 20px; display: flex; align-items: center; justify-content: space-between; }
+  .cam-cancel { color: white; font-family: 'Nunito', sans-serif; font-size: 16px; font-weight: 700; background: none; border: none; cursor: pointer; }
+  .cam-shutter { width: 72px; height: 72px; border-radius: 50%; background: white; border: 4px solid rgba(255,255,255,0.5); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.1s; }
+  .cam-shutter:active { transform: scale(0.92); }
+  .cam-shutter-inner { width: 56px; height: 56px; border-radius: 50%; background: white; border: 2px solid #ddd; }
+  .cam-tip { color: rgba(255,255,255,0.7); font-size: 13px; font-weight: 600; width: 80px; text-align: right; }
+  #canvasEl { display: none; }
+
+  /* MATCH MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--card); border-radius: 28px 28px 0 0; padding: 24px 20px; width: 100%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal h3 { font-size: 20px; font-weight: 900; margin-bottom: 4px; }
+  .modal .sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .match-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .match-card { background: var(--bg); border-radius: var(--radius-sm); overflow: hidden; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; }
+  .match-card:hover { border-color: var(--secondary); }
+  .match-card img { width: 100%; height: 100px; object-fit: cover; background: #f0f0f0; }
+  .match-card-img-placeholder { width: 100%; height: 100px; display: flex; align-items: center; justify-content: center; font-size: 40px; background: var(--secondary-light); }
+  .match-card-info { padding: 8px 10px; }
+  .match-card-info .name { font-size: 13px; font-weight: 800; }
+  .match-card-info .type { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .match-card-info .status { font-size: 11px; font-weight: 700; margin-top: 4px; }
+  .status-in { color: #00b894; }
+  .status-out { color: var(--primary); }
+  .no-match-btn { width: 100%; margin-top: 16px; padding: 14px; background: var(--primary-light); color: var(--primary); font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 15px; border: none; border-radius: var(--radius-sm); cursor: pointer; }
+
+  /* ACTION MODAL */
+  .action-modal { background: var(--card); border-radius: 28px 28px 0 0; padding: 24px 20px; width: 100%; max-width: 500px; }
+  .action-item-preview { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; background: var(--bg); padding: 14px; border-radius: var(--radius-sm); }
+  .action-item-img { width: 70px; height: 70px; border-radius: var(--radius-sm); object-fit: cover; background: var(--secondary-light); display: flex; align-items: center; justify-content: center; font-size: 32px; overflow: hidden; flex-shrink: 0; }
+  .action-item-img img { width: 100%; height: 100%; object-fit: cover; }
+  .action-item-info h4 { font-size: 17px; font-weight: 900; }
+  .action-item-info .cat { font-size: 12px; color: var(--text2); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+  .action-item-info .cur-status { font-size: 13px; font-weight: 700; margin-top: 6px; }
+  .action-btns { display: flex; gap: 10px; }
+  .action-btn { flex: 1; padding: 16px; border-radius: var(--radius-sm); font-family: 'Nunito', sans-serif; font-size: 15px; font-weight: 900; border: none; cursor: pointer; transition: transform 0.15s; }
+  .action-btn:active { transform: scale(0.96); }
+  .btn-checkout { background: var(--primary); color: white; }
+  .btn-checkin { background: var(--secondary); color: white; }
+  .btn-cancel-sm { background: var(--bg); color: var(--text2); }
+
+  /* WHO MODAL */
+  .who-section { margin-bottom: 20px; }
+  .who-section label { font-size: 14px; font-weight: 800; color: var(--text2); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kids-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .kid-btn { padding: 10px 18px; border-radius: 50px; font-family: 'Nunito', sans-serif; font-size: 15px; font-weight: 800; border: 2px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+  .kid-btn.selected { background: var(--accent); border-color: var(--accent-dark); color: var(--text); }
+  .kid-btn .avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(255,255,255,0.6); }
+  .confirm-btn { width: 100%; padding: 16px; background: var(--primary); color: white; font-family: 'Nunito', sans-serif; font-size: 17px; font-weight: 900; border: none; border-radius: var(--radius-sm); cursor: pointer; margin-top: 8px; }
+
+  /* LIBRARY PAGE */
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .filter-chip { padding: 8px 16px; border-radius: 50px; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; border: 2px solid var(--border); background: white; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+  .filter-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .items-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .item-card { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); cursor: pointer; transition: transform 0.2s; position: relative; }
+  .item-card:active { transform: scale(0.97); }
+  .item-card-img { width: 100%; height: 140px; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 48px; }
+  .item-card-img img { width: 100%; height: 100%; object-fit: cover; }
+  .item-card-img.toy-bg { background: var(--primary-light); }
+  .item-card-img.book-bg { background: var(--secondary-light); }
+  .item-card-img.game-bg { background: var(--purple-light); }
+  .item-card-body { padding: 12px; }
+  .item-card-name { font-size: 14px; font-weight: 900; line-height: 1.3; }
+  .item-card-meta { font-size: 11px; color: var(--text2); font-weight: 600; margin-top: 2px; }
+  .status-badge { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 800; }
+  .badge-in { background: #00b894; color: white; }
+  .badge-out { background: var(--primary); color: white; }
+  .checked-by { font-size: 11px; font-weight: 700; margin-top: 4px; color: var(--primary); }
+  .fab { position: fixed; bottom: 24px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: var(--primary); color: white; border: none; font-size: 28px; cursor: pointer; box-shadow: 0 6px 20px rgba(255,107,107,0.4); display: flex; align-items: center; justify-content: center; z-index: 50; transition: transform 0.2s; }
+  .fab:active { transform: scale(0.9); }
+
+  /* ADD ITEM MODAL */
+  .full-modal { position: fixed; inset: 0; background: var(--bg); z-index: 400; display: none; flex-direction: column; overflow-y: auto; }
+  .full-modal.open { display: flex; }
+  .full-modal-header { background: var(--primary); color: white; padding: 16px 20px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; }
+  .full-modal-header h2 { font-size: 20px; font-weight: 900; flex: 1; }
+  .back-btn { background: none; border: none; color: white; font-size: 24px; cursor: pointer; padding: 0; display: flex; }
+  .full-modal-body { padding: 20px; flex: 1; }
+  .form-group { margin-bottom: 18px; }
+  .form-group label { font-size: 13px; font-weight: 800; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+  .form-input { width: 100%; padding: 14px 16px; border-radius: var(--radius-sm); border: 2px solid var(--border); font-family: 'Nunito', sans-serif; font-size: 16px; font-weight: 600; background: white; outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: var(--primary); }
+  .type-row { display: flex; gap: 10px; }
+  .type-opt { flex: 1; padding: 12px 8px; border-radius: var(--radius-sm); border: 2px solid var(--border); background: white; text-align: center; cursor: pointer; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; transition: all 0.2s; }
+  .type-opt.selected { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+  .type-opt .type-icon { font-size: 24px; display: block; margin-bottom: 4px; }
+  .photo-picker { display: flex; gap: 10px; }
+  .photo-option { flex: 1; padding: 16px; border-radius: var(--radius-sm); border: 2px dashed var(--border); background: white; text-align: center; cursor: pointer; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; color: var(--text2); display: flex; flex-direction: column; align-items: center; gap: 6px; transition: all 0.2s; }
+  .photo-option:hover { border-color: var(--secondary); color: var(--secondary); }
+  .photo-option svg { width: 28px; height: 28px; }
+  .photo-preview { width: 100%; height: 160px; border-radius: var(--radius-sm); object-fit: cover; margin-top: 12px; display: none; }
+  .photo-preview.show { display: block; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 8px; }
+  .emoji-opt { padding: 12px 0; text-align: center; font-size: 24px; border-radius: var(--radius-sm); cursor: pointer; background: white; border: 2px solid var(--border); transition: all 0.2s; }
+  .emoji-opt.selected { border-color: var(--primary); background: var(--primary-light); }
+  .save-btn { width: 100%; padding: 18px; background: var(--primary); color: white; font-family: 'Nunito', sans-serif; font-size: 18px; font-weight: 900; border: none; border-radius: var(--radius-sm); cursor: pointer; margin-top: 8px; }
+
+  /* KIDS PAGE */
+  .kids-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .kids-header h2 { font-size: 20px; font-weight: 900; }
+  .add-kid-btn { background: var(--primary); color: white; border: none; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; padding: 10px 16px; border-radius: 50px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .kid-card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .kid-card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .kid-avatar { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .kid-card-name { font-size: 18px; font-weight: 900; }
+  .kid-card-count { font-size: 13px; color: var(--text2); font-weight: 600; }
+  .kid-checked-list h4 { font-size: 12px; color: var(--text2); font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .kid-item-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .kid-item-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; overflow: hidden; }
+  .kid-item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .kid-item-name { font-size: 13px; font-weight: 800; flex: 1; }
+  .kid-item-return { background: var(--secondary-light); color: var(--secondary); border: none; font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 20px; cursor: pointer; }
+
+  /* TOAST */
+  .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #2D3436; color: white; padding: 12px 24px; border-radius: 50px; font-size: 14px; font-weight: 800; white-space: nowrap; z-index: 999; opacity: 0; transition: all 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 48px 24px; color: var(--text2); }
+  .empty-icon { font-size: 56px; margin-bottom: 12px; }
+  .empty p { font-size: 15px; font-weight: 600; }
+
+  /* Add kid modal */
+  .add-kid-modal { background: var(--card); border-radius: 28px 28px 0 0; padding: 24px 20px; width: 100%; max-width: 500px; }
+  .avatar-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 8px; margin-bottom: 16px; }
+  .av-opt { padding: 10px 0; text-align: center; font-size: 24px; border-radius: var(--radius-sm); cursor: pointer; background: var(--bg); border: 2px solid transparent; }
+  .av-opt.selected { border-color: var(--primary); background: var(--primary-light); }
+
+  .color-pick { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; margin-bottom: 16px; }
+  .col-opt { width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.15s; }
+  .col-opt.selected { transform: scale(1.2); border-color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title"><span>📚</span> Home Library</div>
+  <button class="topbar-btn" onclick="openCamera('scan')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    Scan
+  </button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPage('home')"><span>🏠</span> Home</div>
+  <div class="tab" onclick="showPage('library')"><span>📦</span> Library</div>
+  <div class="tab" onclick="showPage('kids')"><span>👧</span> Kids</div>
+</div>
+
+<!-- HOME PAGE -->
+<div class="page active" id="page-home">
+  <div class="scan-hero">
+    <h2>Check out a book or toy!</h2>
+    <p>Point the camera at your item to check it out or return it</p>
+    <button class="scan-big-btn" onclick="openCamera('scan')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Take a Picture!
+    </button>
+  </div>
+
+  <div id="recent-activity-section">
+    <h3 style="font-size:17px;font-weight:900;margin-bottom:12px;">📋 Recent Activity</h3>
+    <div id="recent-activity-list"></div>
+  </div>
+</div>
+
+<!-- LIBRARY PAGE -->
+<div class="page" id="page-library">
+  <div class="filter-row">
+    <div class="filter-chip active" onclick="setFilter(this,'all')">All</div>
+    <div class="filter-chip" onclick="setFilter(this,'toy')">🧸 Toys</div>
+    <div class="filter-chip" onclick="setFilter(this,'book')">📖 Books</div>
+    <div class="filter-chip" onclick="setFilter(this,'game')">🎲 Games</div>
+    <div class="filter-chip" onclick="setFilter(this,'in')">✅ Available</div>
+    <div class="filter-chip" onclick="setFilter(this,'out')">📤 Checked Out</div>
+  </div>
+  <div class="items-grid" id="items-grid"></div>
+</div>
+
+<!-- KIDS PAGE -->
+<div class="page" id="page-kids">
+  <div class="kids-header">
+    <h2>Kids</h2>
+    <button class="add-kid-btn" onclick="openAddKid()">+ Add Kid</button>
+  </div>
+  <div id="kids-list"></div>
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="openAddItem()" id="main-fab">+</button>
+
+<!-- CAMERA OVERLAY -->
+<div class="camera-overlay" id="cameraOverlay">
+  <video id="videoEl" autoplay playsinline></video>
+  <canvas id="canvasEl"></canvas>
+  <div class="camera-controls">
+    <button class="cam-cancel" onclick="closeCamera()">Cancel</button>
+    <button class="cam-shutter" onclick="takePhoto()"><div class="cam-shutter-inner"></div></button>
+    <span class="cam-tip" id="cam-tip">Point at item</span>
+  </div>
+</div>
+
+<!-- MATCH MODAL -->
+<div class="modal-overlay" id="matchModal" onclick="closeMatchModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3 id="match-title">Which item is this?</h3>
+    <p class="sub" id="match-sub">Pick the item from your library</p>
+    <div class="match-grid" id="match-grid"></div>
+    <button class="no-match-btn" onclick="openAddItemFromScan()">+ Add as new item</button>
+  </div>
+</div>
+
+<!-- ACTION MODAL -->
+<div class="modal-overlay" id="actionModal" onclick="closeActionModal(event)">
+  <div class="action-modal">
+    <div class="modal-handle"></div>
+    <div class="action-item-preview" id="action-preview"></div>
+    <div class="action-btns" id="action-buttons"></div>
+  </div>
+</div>
+
+<!-- WHO MODAL -->
+<div class="modal-overlay" id="whoModal" onclick="closeWhoModal(event)">
+  <div class="action-modal">
+    <div class="modal-handle"></div>
+    <h3 style="margin-bottom:4px;font-size:20px;font-weight:900;">Who's checking this out?</h3>
+    <p class="sub">Choose a kiddo!</p>
+    <div class="who-section">
+      <div class="kids-grid" id="who-kids-grid"></div>
+    </div>
+    <button class="confirm-btn" onclick="confirmCheckout()">Check Out! 📤</button>
+  </div>
+</div>
+
+<!-- ADD ITEM MODAL -->
+<div class="full-modal" id="addItemModal">
+  <div class="full-modal-header">
+    <button class="back-btn" onclick="closeAddItem()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="24" height="24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    </button>
+    <h2>Add New Item</h2>
+  </div>
+  <div class="full-modal-body">
+    <div class="form-group">
+      <label>Item Name</label>
+      <input type="text" class="form-input" id="item-name-input" placeholder="e.g. LEGO Blocks, Goodnight Moon...">
+    </div>
+    <div class="form-group">
+      <label>Type</label>
+      <div class="type-row">
+        <div class="type-opt selected" onclick="selectType(this,'toy')"><span class="type-icon">🧸</span>Toy</div>
+        <div class="type-opt" onclick="selectType(this,'book')"><span class="type-icon">📖</span>Book</div>
+        <div class="type-opt" onclick="selectType(this,'game')"><span class="type-icon">🎲</span>Game</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Photo</label>
+      <div class="photo-picker">
+        <div class="photo-option" onclick="openCamera('add')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Take Photo
+        </div>
+        <div class="photo-option" onclick="document.getElementById('file-input').click()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          From Gallery
+        </div>
+      </div>
+      <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFileSelect(event)">
+      <img id="photo-preview" class="photo-preview" src="" alt="">
+    </div>
+    <div class="form-group">
+      <label>Or pick an emoji</label>
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+    <button class="save-btn" onclick="saveItem()">Save to Library 🎉</button>
+  </div>
+</div>
+
+<!-- ADD KID MODAL -->
+<div class="modal-overlay" id="addKidModal" onclick="closeAddKidModal(event)">
+  <div class="add-kid-modal">
+    <div class="modal-handle"></div>
+    <h3 style="font-size:20px;font-weight:900;margin-bottom:16px;">Add a Kid</h3>
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" class="form-input" id="kid-name-input" placeholder="Child's name...">
+    </div>
+    <div class="form-group">
+      <label>Avatar</label>
+      <div class="avatar-pick" id="avatar-pick"></div>
+    </div>
+    <div class="form-group">
+      <label>Color</label>
+      <div class="color-pick" id="color-pick"></div>
+    </div>
+    <button class="save-btn" onclick="saveKid()">Add Kid 🎉</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const EMOJIS_TOY = ['🧸','🚗','🏀','⚽','🎭','🪀','🎨','🧩','🪁','🎪','🚂','🛸'];
+const EMOJIS_BOOK = ['📚','📖','🔮','🌈','🌟','🐉','🦄','🐻','🌊','🦁','🐬','🌺'];
+const EMOJIS_GAME = ['🎲','🎯','♟','🎮','🃏','🎰','🎳','🏓','🎱','🧸','🎠','🎡'];
+const KID_AVATARS = ['👧','👦','🧒','👼','🐱','🦊','🐸','🐼','🦋','🌸','⭐','🦄'];
+const KID_COLORS = ['#FF6B6B','#4ECDC4','#A29BFE','#FFD93D','#55EFC4','#FFA07A','#87CEEB','#DDA0DD'];
+
+let db = JSON.parse(localStorage.getItem('homelib') || 'null') || {
+  items: [
+    { id: 1, name: 'Dinosaur Puzzle', type: 'toy', emoji: '🧩', photo: null, status: 'in', checkedBy: null, checkedAt: null },
+    { id: 2, name: 'Goodnight Moon', type: 'book', emoji: '🌙', photo: null, status: 'out', checkedBy: 'Lily', checkedAt: Date.now()-86400000 },
+    { id: 3, name: 'Red Race Car', type: 'toy', emoji: '🚗', photo: null, status: 'in', checkedBy: null, checkedAt: null },
+    { id: 4, name: 'Where the Wild Things Are', type: 'book', emoji: '🐺', photo: null, status: 'in', checkedBy: null, checkedAt: null },
+    { id: 5, name: 'Snakes & Ladders', type: 'game', emoji: '🎲', photo: null, status: 'in', checkedBy: null, checkedAt: null },
+  ],
+  kids: [
+    { id: 1, name: 'Lily', avatar: '👧', color: '#FF6B6B' },
+    { id: 2, name: 'Max', avatar: '👦', color: '#4ECDC4' },
+  ],
+  activity: [
+    { itemName: 'Goodnight Moon', emoji: '🌙', action: 'out', kid: 'Lily', time: Date.now()-86400000 },
+  ]
+};
+
+let camStream = null;
+let camMode = 'scan';
+let capturedPhotoData = null;
+let selectedItem = null;
+let selectedKid = null;
+let activeFilter = 'all';
+let newItemType = 'toy';
+let selectedEmoji = null;
+let newKidAvatar = '👧';
+let newKidColor = '#FF6B6B';
+let newItemPhotoData = null;
+
+function save() { localStorage.setItem('homelib', JSON.stringify(db)); }
+
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.querySelectorAll('.tab')[['home','library','kids'].indexOf(p)].classList.add('active');
+  document.getElementById('main-fab').style.display = (p==='library') ? 'flex' : 'none';
+  if(p==='home') renderHome();
+  if(p==='library') renderLibrary();
+  if(p==='kids') renderKids();
+}
+
+function renderHome() {
+  const list = document.getElementById('recent-activity-list');
+  if(!db.activity.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">🌟</div><p>No activity yet! Check out your first item.</p></div>';
+    return;
+  }
+  const acts = [...db.activity].reverse().slice(0,8);
+  list.innerHTML = acts.map(a => `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px;background:white;border-radius:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+      <div style="width:44px;height:44px;border-radius:10px;background:${a.action==='out'?'var(--primary-light)':'var(--secondary-light)'};display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">${a.emoji}</div>
+      <div style="flex:1;">
+        <div style="font-size:14px;font-weight:900;">${a.itemName}</div>
+        <div style="font-size:12px;color:var(--text2);font-weight:600;">${a.action==='out'?'📤 Checked out':'📥 Returned'} by ${a.kid} · ${timeAgo(a.time)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderLibrary() {
+  const grid = document.getElementById('items-grid');
+  let items = db.items;
+  if(activeFilter==='toy') items = items.filter(i=>i.type==='toy');
+  else if(activeFilter==='book') items = items.filter(i=>i.type==='book');
+  else if(activeFilter==='game') items = items.filter(i=>i.type==='game');
+  else if(activeFilter==='in') items = items.filter(i=>i.status==='in');
+  else if(activeFilter==='out') items = items.filter(i=>i.status==='out');
+
+  if(!items.length) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📦</div><p>No items here yet!</p></div>';
+    return;
+  }
+  grid.innerHTML = items.map(it => {
+    const bgClass = it.type==='toy'?'toy-bg':it.type==='book'?'book-bg':'game-bg';
+    const imgHtml = it.photo ? `<img src="${it.photo}" style="width:100%;height:100%;object-fit:cover;">` : `<span style="font-size:48px;">${it.emoji||'📦'}</span>`;
+    return `<div class="item-card" onclick="openItemAction(${it.id})">
+      <div class="item-card-img ${bgClass}">${imgHtml}</div>
+      <span class="status-badge ${it.status==='in'?'badge-in':'badge-out'}">${it.status==='in'?'✓ In':'Out'}</span>
+      <div class="item-card-body">
+        <div class="item-card-name">${it.name}</div>
+        <div class="item-card-meta">${it.type.charAt(0).toUpperCase()+it.type.slice(1)}</div>
+        ${it.status==='out'&&it.checkedBy?`<div class="checked-by">With ${it.checkedBy}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderKids() {
+  const list = document.getElementById('kids-list');
+  if(!db.kids.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">👶</div><p>Add your first kid!</p></div>';
+    return;
+  }
+  list.innerHTML = db.kids.map(kid => {
+    const kidItems = db.items.filter(i=>i.status==='out'&&i.checkedBy===kid.name);
+    return `<div class="kid-card">
+      <div class="kid-card-top">
+        <div class="kid-avatar" style="background:${kid.color}22;font-size:28px;">${kid.avatar}</div>
+        <div>
+          <div class="kid-card-name">${kid.name}</div>
+          <div class="kid-card-count">${kidItems.length} item${kidItems.length!==1?'s':''} checked out</div>
+        </div>
+      </div>
+      ${kidItems.length ? `<div class="kid-checked-list"><h4>Currently has:</h4>
+        ${kidItems.map(it=>`
+          <div class="kid-item-row">
+            <div class="kid-item-thumb">${it.photo?`<img src="${it.photo}">`:`<span style="font-size:20px;">${it.emoji||'📦'}</span>`}</div>
+            <div class="kid-item-name">${it.name}</div>
+            <button class="kid-item-return" onclick="quickReturn(${it.id},'${kid.name}')">Return</button>
+          </div>`).join('')}
+      </div>` : `<div style="font-size:13px;color:var(--text2);font-weight:600;">No items checked out 🎉</div>`}
+    </div>`;
+  }).join('');
+}
+
+function setFilter(el, f) {
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  activeFilter = f;
+  renderLibrary();
+}
+
+async function openCamera(mode) {
+  camMode = mode;
+  const overlay = document.getElementById('cameraOverlay');
+  const tip = document.getElementById('cam-tip');
+  tip.textContent = mode==='scan' ? 'Point at item' : 'Take photo';
+  overlay.classList.add('open');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    document.getElementById('videoEl').srcObject = camStream;
+  } catch(e) {
+    closeCamera();
+    if(mode==='add') {
+      showToast('📷 Camera unavailable — pick a gallery photo or emoji!');
+    } else {
+      showMatchModal();
+    }
+  }
+}
+
+function closeCamera() {
+  document.getElementById('cameraOverlay').classList.remove('open');
+  if(camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+}
+
+function takePhoto() {
+  const video = document.getElementById('videoEl');
+  const canvas = document.getElementById('canvasEl');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  capturedPhotoData = canvas.toDataURL('image/jpeg', 0.7);
+  closeCamera();
+  if(camMode==='scan') {
+    showMatchModal();
+  } else if(camMode==='add') {
+    newItemPhotoData = capturedPhotoData;
+    const prev = document.getElementById('photo-preview');
+    prev.src = capturedPhotoData;
+    prev.classList.add('show');
+    document.getElementById('addItemModal').classList.add('open');
+  }
+}
+
+function showMatchModal() {
+  const grid = document.getElementById('match-grid');
+  grid.innerHTML = db.items.map(it => {
+    const imgHtml = it.photo ? `<img src="${it.photo}" style="width:100%;height:100px;object-fit:cover;">` : `<div class="match-card-img-placeholder">${it.emoji||'📦'}</div>`;
+    return `<div class="match-card" onclick="selectMatchItem(${it.id})">
+      ${imgHtml}
+      <div class="match-card-info">
+        <div class="name">${it.name}</div>
+        <div class="type">${it.type}</div>
+        <div class="status ${it.status==='in'?'status-in':'status-out'}">${it.status==='in'?'✓ Available':'Checked out'}</div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('matchModal').classList.add('open');
+}
+
+function closeMatchModal(e) {
+  if(e.target===document.getElementById('matchModal')) document.getElementById('matchModal').classList.remove('open');
+}
+
+function selectMatchItem(id) {
+  selectedItem = db.items.find(i=>i.id===id);
+  document.getElementById('matchModal').classList.remove('open');
+  showActionModal();
+}
+
+function showActionModal() {
+  const it = selectedItem;
+  if(!it) return;
+  const imgHtml = it.photo ? `<img src="${it.photo}" style="width:70px;height:70px;object-fit:cover;border-radius:var(--radius-sm);">` : `<span style="font-size:32px;">${it.emoji||'📦'}</span>`;
+  document.getElementById('action-preview').innerHTML = `
+    <div class="action-item-img">${imgHtml}</div>
+    <div class="action-item-info">
+      <h4>${it.name}</h4>
+      <div class="cat">${it.type}</div>
+      <div class="cur-status" style="color:${it.status==='in'?'#00b894':'var(--primary)'}">
+        ${it.status==='in'?'✓ Available':`📤 With ${it.checkedBy}`}
+      </div>
+    </div>`;
+  const btns = document.getElementById('action-buttons');
+  if(it.status==='in') {
+    btns.innerHTML = `<button class="action-btn btn-checkout" onclick="startCheckout()">📤 Check Out</button><button class="action-btn btn-cancel-sm" onclick="closeActionModal()">Cancel</button>`;
+  } else {
+    btns.innerHTML = `<button class="action-btn btn-checkin" onclick="doCheckIn()">📥 Return It</button><button class="action-btn btn-cancel-sm" onclick="closeActionModal()">Cancel</button>`;
+  }
+  document.getElementById('actionModal').classList.add('open');
+}
+
+function closeActionModal(e) {
+  if(!e||e.target===document.getElementById('actionModal')) document.getElementById('actionModal').classList.remove('open');
+}
+
+function startCheckout() {
+  document.getElementById('actionModal').classList.remove('open');
+  const grid = document.getElementById('who-kids-grid');
+  selectedKid = null;
+  grid.innerHTML = db.kids.map(k=>`
+    <button class="kid-btn" onclick="selectKid(this,'${k.name}')">
+      <span class="avatar" style="background:${k.color}33;">${k.avatar}</span>${k.name}
+    </button>`).join('');
+  document.getElementById('whoModal').classList.add('open');
+}
+
+function selectKid(btn, name) {
+  document.querySelectorAll('.kid-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedKid = name;
+}
+
+function closeWhoModal(e) {
+  if(e.target===document.getElementById('whoModal')) document.getElementById('whoModal').classList.remove('open');
+}
+
+function confirmCheckout() {
+  if(!selectedKid) { showToast('Pick a kid first! 👆'); return; }
+  const it = selectedItem;
+  it.status = 'out';
+  it.checkedBy = selectedKid;
+  it.checkedAt = Date.now();
+  db.activity.push({ itemName: it.name, emoji: it.emoji||'📦', action: 'out', kid: selectedKid, time: Date.now() });
+  save();
+  document.getElementById('whoModal').classList.remove('open');
+  showToast(`📤 ${it.name} checked out to ${selectedKid}!`);
+  renderHome();
+  renderLibrary();
+  renderKids();
+}
+
+function doCheckIn() {
+  const it = selectedItem;
+  const kidName = it.checkedBy;
+  db.activity.push({ itemName: it.name, emoji: it.emoji||'📦', action: 'in', kid: kidName||'someone', time: Date.now() });
+  it.status = 'in';
+  it.checkedBy = null;
+  it.checkedAt = null;
+  save();
+  closeActionModal();
+  showToast(`📥 ${it.name} returned!`);
+  renderHome();
+  renderLibrary();
+  renderKids();
+}
+
+function quickReturn(itemId, kidName) {
+  const it = db.items.find(i=>i.id===itemId);
+  db.activity.push({ itemName: it.name, emoji: it.emoji||'📦', action: 'in', kid: kidName, time: Date.now() });
+  it.status = 'in'; it.checkedBy = null; it.checkedAt = null;
+  save();
+  showToast(`📥 ${it.name} returned!`);
+  renderKids(); renderLibrary(); renderHome();
+}
+
+function openItemAction(id) {
+  selectedItem = db.items.find(i=>i.id===id);
+  showActionModal();
+}
+
+function openAddItem() {
+  newItemType = 'toy'; newItemPhotoData = null; selectedEmoji = null;
+  document.getElementById('item-name-input').value = '';
+  document.getElementById('photo-preview').classList.remove('show');
+  document.querySelectorAll('.type-opt').forEach((o,i)=>{ o.classList.toggle('selected', i===0); });
+  buildEmojiGrid();
+  document.getElementById('addItemModal').classList.add('open');
+}
+
+function openAddItemFromScan() {
+  document.getElementById('matchModal').classList.remove('open');
+  openAddItem();
+  if(capturedPhotoData) {
+    newItemPhotoData = capturedPhotoData;
+    const prev = document.getElementById('photo-preview');
+    prev.src = capturedPhotoData;
+    prev.classList.add('show');
+  }
+}
+
+function closeAddItem() {
+  document.getElementById('addItemModal').classList.remove('open');
+}
+
+function selectType(el, type) {
+  document.querySelectorAll('.type-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  newItemType = type;
+  buildEmojiGrid();
+}
+
+function buildEmojiGrid() {
+  const arr = newItemType==='toy'?EMOJIS_TOY:newItemType==='book'?EMOJIS_BOOK:EMOJIS_GAME;
+  const grid = document.getElementById('emoji-grid');
+  selectedEmoji = arr[0];
+  grid.innerHTML = arr.map(e=>`<div class="emoji-opt${e===selectedEmoji?' selected':''}" onclick="pickEmoji(this,'${e}')">${e}</div>`).join('');
+}
+
+function pickEmoji(el, e) {
+  document.querySelectorAll('.emoji-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedEmoji = e;
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    newItemPhotoData = ev.target.result;
+    const prev = document.getElementById('photo-preview');
+    prev.src = newItemPhotoData;
+    prev.classList.add('show');
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveItem() {
+  const name = document.getElementById('item-name-input').value.trim();
+  if(!name) { showToast('Give it a name! ✏️'); return; }
+  const newId = Math.max(0,...db.items.map(i=>i.id))+1;
+  db.items.push({ id: newId, name, type: newItemType, emoji: selectedEmoji||'📦', photo: newItemPhotoData||null, status: 'in', checkedBy: null, checkedAt: null });
+  save();
+  closeAddItem();
+  showToast(`🎉 ${name} added to the library!`);
+  renderLibrary();
+}
+
+function openAddKid() {
+  document.getElementById('kid-name-input').value = '';
+  newKidAvatar = '👧'; newKidColor = '#FF6B6B';
+  const avPick = document.getElementById('avatar-pick');
+  avPick.innerHTML = KID_AVATARS.map(a=>`<div class="av-opt${a===newKidAvatar?' selected':''}" onclick="pickAvatar(this,'${a}')">${a}</div>`).join('');
+  const colPick = document.getElementById('color-pick');
+  colPick.innerHTML = KID_COLORS.map(c=>`<div class="col-opt${c===newKidColor?' selected':''}" onclick="pickColor(this,'${c}')" style="background:${c}"></div>`).join('');
+  document.getElementById('addKidModal').classList.add('open');
+}
+
+function closeAddKidModal(e) {
+  if(e.target===document.getElementById('addKidModal')) document.getElementById('addKidModal').classList.remove('open');
+}
+
+function pickAvatar(el, a) {
+  document.querySelectorAll('.av-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  newKidAvatar = a;
+}
+
+function pickColor(el, c) {
+  document.querySelectorAll('.col-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  newKidColor = c;
+}
+
+function saveKid() {
+  const name = document.getElementById('kid-name-input').value.trim();
+  if(!name) { showToast("What's their name? ✏️"); return; }
+  const newId = Math.max(0,...db.kids.map(k=>k.id))+1;
+  db.kids.push({ id: newId, name, avatar: newKidAvatar, color: newKidColor });
+  save();
+  document.getElementById('addKidModal').classList.remove('open');
+  showToast(`🎉 ${name} added!`);
+  renderKids();
+}
+
+function timeAgo(ts) {
+  const d = Date.now()-ts;
+  if(d<60000) return 'just now';
+  if(d<3600000) return Math.floor(d/60000)+'m ago';
+  if(d<86400000) return Math.floor(d/3600000)+'h ago';
+  return Math.floor(d/86400000)+'d ago';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// Init
+document.getElementById('main-fab').style.display = 'none';
+buildEmojiGrid();
+renderHome();
+</script>
+</body>
+</html>
